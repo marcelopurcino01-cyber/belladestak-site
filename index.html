@@ -136,6 +136,7 @@ body.co #ov{opacity:1;pointer-events:auto}body.co #dr{transform:none}
 .prazo{background:#fffdf9;border:1px solid var(--g);color:var(--ink);padding:12px 14px;font-size:13.5px;margin:0 0 22px;text-align:center;line-height:1.5}.prazo b{color:var(--navy)}#dr .prazo{margin:6px 0 10px;font-size:12.5px;text-align:left}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--navy);color:var(--g2);padding:12px 22px;font-size:14px;letter-spacing:.5px;box-shadow:0 12px 30px #0006;opacity:0;pointer-events:none;transition:.3s;z-index:30;white-space:nowrap}#toast.on{opacity:1;transform:translate(-50%,0)}
 #vb{position:fixed;left:16px;right:86px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--navy);color:#fff;border:1px solid var(--g2);padding:15px 16px;font:inherit;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;display:none;justify-content:space-between;z-index:18;box-shadow:0 10px 26px #0006}#vb.on{display:flex}#vb b{color:var(--g2)}
+.pc{font-size:12.5px;color:var(--mut);margin-top:4px}.pc b{color:var(--navy);font-size:13px}#pr{width:100%;padding:12px;border:1px solid #cfc6b5;background:#fff;font:inherit;font-size:14px;margin:0 0 4px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -197,6 +198,7 @@ body.co #ov{opacity:1;pointer-events:auto}body.co #dr{transform:none}
 <button class="x" onclick="cc()" aria-label="Fechar">×</button>
 <h3>Seu pedido</h3><div id="its"></div>
 <div class="pm"><input type="radio" name="pg" id="pp" value="pix" checked onchange="dw();rt()"><label for="pp">Pix</label><input type="radio" name="pg" id="pc" value="cartao" onchange="dw();rt()"><label for="pc">Cartão</label></div>
+<div id="prw" style="display:none"><select id="pr" onchange="NP=+this.value;dw()" aria-label="Parcelas"></select><div class="gn" style="margin:0 0 6px">Parcelamento com juros. À vista, sem juros.</div></div>
 <div class="tot"><span>Total</span><span id="tot">R$ 0,00</span></div>
 <div class="prazo"><b>Prazo de produção:</b> até 15 dias, conforme cores, tamanhos, quantidade e estampas.</div><input class="nm" id="nome" placeholder="Seu nome">
 <button class="go" onclick="fin()">Finalizar pelo WhatsApp</button>
@@ -240,7 +242,10 @@ function cnt(g){var q=0;for(var k in cart)if(cart[k].g==g)q+=cart[k].q;return q}
 function un(g,n){var t=T[g];return n>=5?t.a:(pix()&&t.x?t.x:t.v)}
 function tiers(g){var t=T[g];return '1 a 4 un.: <b>'+fm(t.v)+'</b>'+(t.x?' (Pix <b>'+fm(t.x)+'</b>)':'')+'<br>5 ou mais (atacado): <b>'+fm(t.a)+'</b> cada'}
 function sq(i,d){Q[i]=Math.max(1,Math.min(999,(Q[i]||1)+d));$("q"+i).textContent=Q[i];rt()}
-function rt(){P.forEach(function(x,i){var g=gp(x),e=$("tt"+i);if(!g||!e)return;var q=Q[i]||1,n=q+cnt(g),u=un(g,n);e.innerHTML='Total: <b>'+fm(u*q)+'</b>'+(n>=5?'<em>Atacado</em>':'')})}
+var F={2:9.64,3:11.23,4:11.36,5:14.31,6:14.32,7:16.72,8:16.73,9:19.69,10:20.65,11:20.66,12:22.11},NP=1;
+function tf(t,n){return n>1?Math.round(t*(1+F[n]/100)*100)/100:t}
+function pa(t,n){return Math.round(tf(t,n)/n*100)/100}
+function rt(){P.forEach(function(x,i){var g=gp(x),e=$("tt"+i);if(!g||!e)return;var q=Q[i]||1,n=q+cnt(g),u=un(g,n),c=(n>=5?T[g].a:T[g].v)*q;e.innerHTML='Total: <b>'+fm(u*q)+'</b>'+(n>=5?'<em>Atacado</em>':'')+'<div class="pc">ou até 12x de <b>'+fm(pa(c,12))+'</b> no cartão</div>'})}
 function dg(){$("grid").innerHTML=P.map(function(x,i){if(cur=="Natal"?!x.nat:(cur!="Todas"&&x.c!=cur))return"";var g=gp(x);
 var h='<div class="card"><div class="im"><div class="tag">'+(g?"Varejo e atacado":"Orçamento")+'</div><img src="'+IMG[x.i]+'" alt="'+x.n+'" loading="lazy"></div><div class="bd"><h3>'+x.n+'</h3>';
 if(g){h+='<div class="tiers">'+tiers(g)+'</div><div class="row">'+(x.t?'<select id="s'+i+'" aria-label="Tamanho"><option>PP</option><option>P</option><option selected>M</option><option>G</option><option>GG</option><option>G1</option><option>G2</option><option>G3</option></select>':'')+'<div class="st"><button onclick="sq('+i+',-1)" aria-label="Menos">−</button><span id="q'+i+'">'+(Q[i]||1)+'</span><button onclick="sq('+i+',1)" aria-label="Mais">+</button></div></div><div class="ttl" id="tt'+i+'"></div><button class="add" style="flex:none;width:100%" onclick="ad('+i+')">Adicionar ao pedido</button>'}
@@ -253,13 +258,14 @@ function uc(){var q=0,t=0;for(var k in cart){var c=cart[k];q+=c.q;t+=un(c.g,cnt(
 var tm;function ts(){var e=$("toast");e.textContent="Adicionado ao pedido ✓";e.className="on";clearTimeout(tm);tm=setTimeout(function(){e.className=""},1800)}
 function dw(){var h="",t=0,gs={};for(var k in cart){var c=cart[k],u=un(c.g,cnt(c.g));t+=u*c.q;gs[c.g]=1;h+='<div class="it"><span>'+c.n+'<br><small>'+fm(u)+' cada'+(cnt(c.g)>=5?' (atacado)':'')+'</small></span><button onclick="ch(\''+k+'\',-1)">−</button>'+c.q+'<button onclick="ch(\''+k+'\',1)">+</button></div>'}
 for(var g in gs){var n=cnt(g);if(n<5)h+='<div class="gn">Faltam '+(5-n)+' '+T[g].n+' para o preço de atacado ('+fm(T[g].a)+' cada).</div>'}
-$("its").innerHTML=h||'<p style="color:var(--mut)">Seu pedido está vazio. Escolha uma peça para começar.</p>';$("tot").textContent=fm(t)}
+var tt=t;if(pix()){$("prw").style.display="none"}else{$("prw").style.display="block";var o="";for(var j=1;j<=12;j++){o+='<option value="'+j+'"'+(j==NP?" selected":"")+'>'+(j==1?"À vista: "+fm(t):j+"x de "+fm(pa(t,j))+" (total "+fm(tf(t,j))+")")+'</option>'}$("pr").innerHTML=o;if(NP>1)tt=tf(t,NP)}
+$("its").innerHTML=h||'<p style="color:var(--mut)">Seu pedido está vazio. Escolha uma peça para começar.</p>';$("tot").textContent=fm(tt)}
 function oc(){dw();document.body.classList.add("co")}function cc(){document.body.classList.remove("co")}
 function fin(){var t=0,m="Olá! Me chamo "+($("nome").value||"cliente")+". Quero fazer este pedido na Bella Destak:\n";
 for(var k in cart){var c=cart[k],n=cnt(c.g),u=un(c.g,n);m+="• "+c.q+"x "+c.n+" – "+fm(u)+" cada"+(n>=5?" (atacado)":"")+" = "+fm(u*c.q)+"\n";t+=u*c.q}
 if(!t){alert("Adicione pelo menos uma peça ao pedido.");return}
-m+="Pagamento: "+(pix()?"Pix":"Cartão")+"\nTotal: "+fm(t)+"\nPrazo de produção: até 15 dias (cores, tamanhos, quantidade e estampas).";window.open("https://wa.me/5511985604901?text="+encodeURIComponent(m),"_blank")}
-
+var tt=t,pg="Pix";if(!pix()){if(NP>1){tt=tf(t,NP);pg="Cartão em "+NP+"x de "+fm(pa(t,NP))+" (com juros)"}else pg="Cartão à vista"}
+m+="Pagamento: "+pg+"\nTotal: "+fm(tt)+"\nPrazo de produção: até 15 dias (cores, tamanhos, quantidade e estampas).";window.open("https://wa.me/5511985604901?text="+encodeURIComponent(m),"_blank")}
 dc();dg();
 try{var io=new IntersectionObserver(function(e){e.forEach(function(a){if(a.isIntersecting){a.target.classList.add("in");io.unobserve(a.target)}})},{threshold:.12});document.querySelectorAll(".rv").forEach(function(el){io.observe(el)})}catch(e){document.querySelectorAll(".rv").forEach(function(el){el.classList.add("in")})}
 </script>
