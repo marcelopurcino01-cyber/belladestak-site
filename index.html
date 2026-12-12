@@ -134,6 +134,8 @@ body.co #ov{opacity:1;pointer-events:auto}body.co #dr{transform:none}
 .ttl{font-size:14px;margin:10px 0;color:var(--ink)}.ttl b{font-size:19px;color:var(--navy)}.ttl em{font-style:normal;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#fff;background:var(--g);padding:3px 7px;margin-left:6px}
 .gn{font-size:12.5px;color:var(--g);margin:6px 0 0}
 .prazo{background:#fffdf9;border:1px solid var(--g);color:var(--ink);padding:12px 14px;font-size:13.5px;margin:0 0 22px;text-align:center;line-height:1.5}.prazo b{color:var(--navy)}#dr .prazo{margin:6px 0 10px;font-size:12.5px;text-align:left}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--navy);color:var(--g2);padding:12px 22px;font-size:14px;letter-spacing:.5px;box-shadow:0 12px 30px #0006;opacity:0;pointer-events:none;transition:.3s;z-index:30;white-space:nowrap}#toast.on{opacity:1;transform:translate(-50%,0)}
+#vb{position:fixed;left:16px;right:86px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--navy);color:#fff;border:1px solid var(--g2);padding:15px 16px;font:inherit;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;display:none;justify-content:space-between;z-index:18;box-shadow:0 10px 26px #0006}#vb.on{display:flex}#vb b{color:var(--g2)}
 </style>
 </head>
 <body>
@@ -188,6 +190,8 @@ body.co #ov{opacity:1;pointer-events:auto}body.co #dr{transform:none}
 <a class="wa" href="https://wa.me/5511985604901" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>
 
 
+<div id="toast" role="status"></div>
+<button id="vb" onclick="oc()" aria-label="Ver pedido"></button>
 <div id="ov" onclick="cc()"></div>
 <aside id="dr" aria-label="Carrinho">
 <button class="x" onclick="cc()" aria-label="Fechar">×</button>
@@ -243,9 +247,10 @@ if(g){h+='<div class="tiers">'+tiers(g)+'</div><div class="row">'+(x.t?'<select 
 else h+='<div class="nrm">Valor sob consulta</div><div class="row"><button class="add" onclick="oq('+i+')">Pedir orçamento</button></div>';
 return h+'</div></div>'}).join("");rt()}
 function oq(i){var x=P[i];window.open("https://wa.me/5511985604901?text="+encodeURIComponent("Olá! Quero um orçamento: "+x.n),"_blank")}
-function ad(i){var x=P[i],g=gp(x),s=x.t?$("s"+i).value:"",k=i+"|"+s,q=Q[i]||1;cart[k]=cart[k]||{n:x.n+(s?" ("+s+")":""),g:g,q:0};cart[k].q+=q;Q[i]=1;$("q"+i).textContent=1;uc();rt();var b=$("n");b.style.transform="scale(1.5)";setTimeout(function(){b.style.transform=""},200)}
+function ad(i){var x=P[i],g=gp(x),s=x.t?$("s"+i).value:"",k=i+"|"+s,q=Q[i]||1;cart[k]=cart[k]||{n:x.n+(s?" ("+s+")":""),g:g,q:0};cart[k].q+=q;Q[i]=1;$("q"+i).textContent=1;uc();rt();ts();var b=$("n");b.style.transform="scale(1.5)";setTimeout(function(){b.style.transform=""},200)}
 function ch(k,d){cart[k].q+=d;if(cart[k].q<1)delete cart[k];uc();dw();rt()}
-function uc(){var q=0;for(var k in cart)q+=cart[k].q;$("n").textContent=q}
+function uc(){var q=0,t=0;for(var k in cart){var c=cart[k];q+=c.q;t+=un(c.g,cnt(c.g))*c.q}$("n").textContent=q;var v=$("vb");v.className=q?"on":"";v.innerHTML='<span>Ver pedido ('+q+')</span><b>'+fm(t)+'</b>'}
+var tm;function ts(){var e=$("toast");e.textContent="Adicionado ao pedido ✓";e.className="on";clearTimeout(tm);tm=setTimeout(function(){e.className=""},1800)}
 function dw(){var h="",t=0,gs={};for(var k in cart){var c=cart[k],u=un(c.g,cnt(c.g));t+=u*c.q;gs[c.g]=1;h+='<div class="it"><span>'+c.n+'<br><small>'+fm(u)+' cada'+(cnt(c.g)>=5?' (atacado)':'')+'</small></span><button onclick="ch(\''+k+'\',-1)">−</button>'+c.q+'<button onclick="ch(\''+k+'\',1)">+</button></div>'}
 for(var g in gs){var n=cnt(g);if(n<5)h+='<div class="gn">Faltam '+(5-n)+' '+T[g].n+' para o preço de atacado ('+fm(T[g].a)+' cada).</div>'}
 $("its").innerHTML=h||'<p style="color:var(--mut)">Seu pedido está vazio. Escolha uma peça para começar.</p>';$("tot").textContent=fm(t)}
