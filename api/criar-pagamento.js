@@ -13,6 +13,7 @@
 // ============================================================
 
 const { calcularFrete } = require("../frete-por-cep.js");
+const { cotarMelhorEnvio } = require("./calcular-frete.js");
 
 // ------------------------------------------------------------
 // PREÇOS CONHECIDOS — conferidos no index publicado da loja
@@ -53,6 +54,9 @@ module.exports = async (req, res) => {
     const corpo = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const itensPedido = corpo.itens;
     const cepDestino = corpo.cepDestino;
+    // Serviço do Melhor Envio escolhido pelo cliente na tela
+    // (só o id; o PREÇO é sempre recalculado aqui no servidor).
+    const freteServicoId = corpo.freteServicoId;
     const nomeCliente = String(corpo.nome || "").slice(0, 80);
 
     if (!Array.isArray(itensPedido) || itensPedido.length === 0 || itensPedido.length > 50) {
@@ -94,14 +98,46 @@ module.exports = async (req, res) => {
     }
 
     // Frete calculado AQUI também (não confia no valor da tela).
-    const frete = calcularFrete({ cepDestino, itens: itensFrete, valorProdutos });
+    // 1) Se o cliente escolheu uma opção do Melhor Envio,
+    //    RECALCULA a cotação no servidor e usa o preço atual
+    //    daquela opção. 2) Se o Melhor Envio falhar (ou a opção
+    //    não existir mais), cai na tabela estimada como reserva.
+    // A fonte usada vai no retorno (fonteFrete) para conferência.
+    let frete = null;
+    let fonteFrete = "tabela-estimada";
+    if (freteServicoId != null && freteServicoId !== "") {
+      const cotacao = await cotarMelhorEnvio({ itens: itensFrete, cepDestino });
+      if (cotacao.ok) {
+        const escolhida = cotacao.opcoes.find(
+          (o) => String(o.id) === String(freteServicoId)
+        );
+        if (escolhida) {
+          const prazo = escolhida.prazoMin != null && escolhida.prazoMax != null
+            ? `${escolhida.prazoMin} a ${escolhida.prazoMax}`
+            : (escolhida.prazoDias != null ? String(escolhida.prazoDias) : "");
+          frete = {
+            ok: true,
+            valor: escolhida.preco,
+            prazoDiasUteis: prazo,
+            regiao: `${escolhida.transportadora} — ${escolhida.servico}`,
+          };
+          fonteFrete = "melhor-envio";
+        }
+      }
+    }
+    if (!frete) {
+      frete = calcularFrete({ cepDestino, itens: itensFrete, valorProdutos });
+      fonteFrete = "tabela-estimada";
+    }
     if (!frete.ok) {
-      return res.status(400).json({ erro: frete.erro });
+      return res.status(400).json({ erro: frete.erro, fonteFrete });
     }
     if (frete.valor > 0) {
       itensMP.push({
         id: "frete",
-        title: `Frete para ${frete.regiao} (prazo estimado: ${frete.prazoDiasUteis} dias úteis após a produção)`,
+        title: fonteFrete === "melhor-envio"
+          ? `Frete ${frete.regiao} (prazo estimado: ${frete.prazoDiasUteis} dias úteis após a produção)`
+          : `Frete para ${frete.regiao} (prazo estimado: ${frete.prazoDiasUteis} dias úteis após a produção)`,
         quantity: 1,
         unit_price: frete.valor,
         currency_id: "BRL",
@@ -142,6 +178,7 @@ module.exports = async (req, res) => {
       frete: frete.valor,
       prazoFreteDiasUteis: frete.prazoDiasUteis,
       regiaoFrete: frete.regiao,
+      fonteFrete,
     });
   } catch (e) {
     return res.status(500).json({ erro: "Erro ao criar o pagamento. Tente de novo ou chame no WhatsApp." });
