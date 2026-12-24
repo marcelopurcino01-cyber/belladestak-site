@@ -228,6 +228,13 @@ body.open-cart .drawer{display:flex}
 .cepbtn{border:1.5px solid var(--gold);background:var(--gold-soft);color:var(--ink);border-radius:13px;padding:12px 16px;font-weight:800;white-space:nowrap}
 .freteres{margin-top:10px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;line-height:1.45;font-size:.95rem}
 .freteres.erro{border-color:var(--warn);background:#fdf3e3}
+.freteopts{display:grid;gap:8px;margin-top:10px}
+.freteopt{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;line-height:1.35}
+.freteopt.on{border-color:var(--gold);background:var(--gold-soft)}
+.freteopt input{width:18px;height:18px;accent-color:var(--gold);flex:none}
+.freteopt .fi{flex:1;min-width:0}.freteopt .fi b{display:block}
+.freteopt .fi small{color:var(--mut)}
+.freteopt .fv{font-weight:800;white-space:nowrap}
 .paybtn.mp{background:linear-gradient(135deg,#d8b25e,#a97e2f);box-shadow:0 12px 26px rgba(169,126,47,.35);margin-bottom:10px}
 .totrow.small{margin:4px 0}.totrow.small .t{font-size:1.05rem}
 .toast{position:fixed;left:50%;bottom:calc(22px + var(--bottom));transform:translate(-50%,80px);background:var(--dark);color:#f5ead2;font-weight:700;padding:14px 24px;border-radius:999px;z-index:90;transition:.3s;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center}
@@ -767,8 +774,21 @@ function renderCart(){
     +'<div class="ceprow"><input id="fCep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" value="'+esc(state.cep)+'" oninput="state.cep=this.value;state.freteCalc=null">'
     +'<button class="cepbtn" onclick="calcFrete()">Calcular frete</button></div>';
   if(f&&f.erro) freteHTML+='<div class="freteres erro">'+esc(f.erro)+'</div>';
+  if(f&&f.calculando) freteHTML+='<div class="freteres">Calculando as opções de entrega…</div>';
   if(f&&f.transportadora) freteHTML+='<div class="freteres erro"><b>Pedido pesado:</b> o frete vai por <b>transportadora, a combinar no WhatsApp</b>. Toque em “Enviar pedido no WhatsApp” que a gente cota e combina com você.</div>';
-  if(f&&f.valor!=null) freteHTML+='<div class="freteres">Frete para <b>'+esc(f.regiao)+'</b>: <b>'+fm(f.valor)+'</b><br><small>Prazo estimado de entrega: '+esc(f.prazo)+' dias úteis após a produção.</small></div>';
+  if(f&&f.opcoes&&f.opcoes.length){
+    freteHTML+='<div class="freteopts" role="radiogroup" aria-label="Opções de entrega">'
+      +f.opcoes.map(function(o){
+        var prazo=(o.prazoMin!=null&&o.prazoMax!=null)?(o.prazoMin+" a "+o.prazoMax+" dias úteis"):(o.prazoDias!=null?(o.prazoDias+" dias úteis"):"prazo a confirmar");
+        return '<label class="freteopt '+(String(f.servicoId)===String(o.id)?"on":"")+'">'
+          +'<input type="radio" name="freteOpcao" '+(String(f.servicoId)===String(o.id)?"checked":"")+' onchange="selecionarFrete(\''+esc(String(o.id))+'\')">'
+          +'<span class="fi"><b>'+esc(o.transportadora)+' — '+esc(o.servico)+'</b><small>Prazo estimado: '+esc(prazo)+' após a produção</small></span>'
+          +'<span class="fv">'+fm(o.preco)+'</span></label>';
+      }).join("")
+      +'</div>';
+  } else if(f&&f.valor!=null) {
+    freteHTML+='<div class="freteres">Frete para <b>'+esc(f.regiao)+'</b>: <b>'+fm(f.valor)+'</b><br><small>Prazo estimado de entrega: '+esc(f.prazo)+' dias úteis após a produção.</small></div>';
+  }
   freteHTML+='</div>';
   h+='<div class="field" style="margin-top:18px"><label for="fNome">Seu nome (opcional)</label>'
     +'<input id="fNome" placeholder="Como podemos te chamar?" value="'+esc(state.nome)+'" oninput="state.nome=this.value"></div>'
@@ -828,10 +848,8 @@ function onlineSubtotal(){
   for(var k in state.cart){ var c=state.cart[k],p=findP(c.id); if(p) sub+=unitPrice(p,"combinar")*c.q; }
   return sub;
 }
-function calcFrete(){
-  var cep=(state.cep||"").replace(/\D/g,"");
-  if(cep.length!==8){ state.freteCalc={erro:"Digite um CEP válido, com 8 números."}; renderCart(); return; }
-  var peso=cartWeightG();
+function calcFreteTabela(cep,peso){
+  /* Reserva: tabela estimada, usada se a cotação real falhar. */
   if(peso>LIMITE_FRETE_CALCULADO_G){
     state.freteCalc={transportadora:true,cep:cep,peso:peso};
     renderCart(); return;
@@ -839,13 +857,56 @@ function calcFrete(){
   var reg=TABELA_FRETE[cep[0]];
   if(!reg){ state.freteCalc={erro:"Não conseguimos calcular para esse CEP. Chame no WhatsApp."}; renderCart(); return; }
   var idx=LIMITES_FAIXA_G.findIndex(function(l){return peso<=l});
-  state.freteCalc={cep:cep,valor:reg.faixas[idx],prazo:reg.prazo,regiao:reg.nome,peso:peso};
+  state.freteCalc={cep:cep,valor:reg.faixas[idx],prazo:reg.prazo,regiao:reg.nome,peso:peso,fonte:"tabela-estimada"};
   renderCart();
+}
+function itensParaFrete(){
+  var porTipo={};
+  for(var k in state.cart){
+    var c=state.cart[k],p=findP(c.id); if(!p) continue;
+    var tipo=tipoDoGrupo(groupOf(p));
+    porTipo[tipo]=(porTipo[tipo]||0)+c.q;
+  }
+  return Object.keys(porTipo).map(function(tipo){return {tipo:tipo,quantidade:porTipo[tipo]}});
+}
+function selecionarFrete(id){
+  var f=state.freteCalc; if(!f||!f.opcoes) return;
+  var op=f.opcoes.filter(function(o){return String(o.id)===String(id)})[0];
+  if(!op) return;
+  f.servicoId=op.id; f.valor=op.preco;
+  f.regiao=op.transportadora+" — "+op.servico;
+  f.prazo=(op.prazoMin!=null&&op.prazoMax!=null)?(op.prazoMin+" a "+op.prazoMax):(op.prazoDias!=null?String(op.prazoDias):"");
+  renderCart();
+}
+function calcFrete(){
+  var cep=(state.cep||"").replace(/\D/g,"");
+  if(cep.length!==8){ state.freteCalc={erro:"Digite um CEP válido, com 8 números."}; renderCart(); return; }
+  var peso=cartWeightG();
+  state.freteCalc={calculando:true,cep:cep,peso:peso};
+  renderCart();
+  /* Cotação real no Melhor Envio (pelo servidor da loja).
+     Se falhar por qualquer motivo, cai na tabela estimada
+     sem travar a compra. Pedido pesado também tenta cotar. */
+  fetch("/api/calcular-frete",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({itens:itensParaFrete(),cepDestino:cep})
+  }).then(function(r){return r.json()})
+  .then(function(d){
+    if(d&&d.ok&&d.opcoes&&d.opcoes.length){
+      var op=d.opcoes[0]; /* mais barata pré-selecionada */
+      state.freteCalc={cep:cep,peso:peso,fonte:"melhor-envio",opcoes:d.opcoes,
+        servicoId:op.id,valor:op.preco,regiao:op.transportadora+" — "+op.servico,
+        prazo:(op.prazoMin!=null&&op.prazoMax!=null)?(op.prazoMin+" a "+op.prazoMax):(op.prazoDias!=null?String(op.prazoDias):"")};
+      renderCart(); return;
+    }
+    calcFreteTabela(cep,peso);
+  }).catch(function(){ calcFreteTabela(cep,peso); });
 }
 function tipoDoGrupo(g){return g==="can"?"caneca":g==="toa"?"toalha":"camiseta"}
 function pagarOnline(){
   var f=state.freteCalc;
-  if(!f||f.erro||f.transportadora){ toast("Calcule o frete pelo CEP primeiro"); return; }
+  if(!f||f.erro||f.transportadora||f.calculando){ toast("Calcule o frete pelo CEP primeiro"); return; }
   var itens=[];
   for(var k in state.cart){
     var c=state.cart[k],p=findP(c.id); if(!p) continue;
@@ -858,7 +919,7 @@ function pagarOnline(){
   fetch("/api/criar-pagamento",{
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({itens:itens,cepDestino:f.cep,nome:state.nome.trim()})
+    body:JSON.stringify({itens:itens,cepDestino:f.cep,nome:state.nome.trim(),freteServicoId:f.servicoId!=null?f.servicoId:null})
   }).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
   .then(function(res){
     if(res.ok&&res.d&&res.d.linkPagamento){ window.location.href=res.d.linkPagamento; return; }
