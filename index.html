@@ -605,7 +605,7 @@ var PRODUCTS = [
 var EMBEDDED_BY_SLUG = {};
 PRODUCTS.forEach(function(p){ EMBEDDED_BY_SLUG[p.slug]=p; });
 var state = {
-  cat:"Todas", cart:{}, sel:{}, qty:{}, pay:"pix", nome:"", cep:"", freteCalc:null
+  cat:"Todas", cart:{}, sel:{}, qty:{}, pay:"pix", nome:"", cep:"", freteCalc:null, entrega:"envio"
 };
 function $(id){return document.getElementById(id)}
 function fm(v){return "R$ "+Number(v||0).toFixed(2).replace(".",",")}
@@ -828,13 +828,20 @@ function renderCart(){
   });
   var hasPixDeal=keys.some(function(k){var p=findP(state.cart[k].id);return p.x>0&&cartCountGroup(groupOf(p))<groupWholesaleMin(groupOf(p))});
   var f=state.freteCalc;
-  var freteHTML='<div class="field"><label for="fCep">CEP de destino (para calcular o frete)</label>'
+  var entregaHTML='<div class="field"><label>Como você quer receber?</label>'
+    +'<div class="payopts">'
+    +'<button class="payopt '+(state.entrega==="envio"?"on":"")+'" onclick="setEntrega(\'envio\')"><b>Receber em casa</b><small>Correios ou transportadora, frete pelo CEP</small></button>'
+    +'<button class="payopt '+(state.entrega==="retirada"?"on":"")+'" onclick="setEntrega(\'retirada\')"><b>Retirar sem frete</b><small>Retirada combinada no WhatsApp</small></button>'
+    +'</div></div>';
+  var freteHTML=state.entrega==="retirada"
+    ? '<div class="field"><div class="freteres"><b>Retirada sem frete:</b> você paga só os produtos. Depois do pagamento, chamamos no WhatsApp para combinar local e horário da retirada.</div></div>'
+    : '<div class="field"><label for="fCep">CEP de destino (para calcular o frete)</label>'
     +'<div class="ceprow"><input id="fCep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" value="'+esc(state.cep)+'" oninput="state.cep=this.value;state.freteCalc=null">'
     +'<button class="cepbtn" onclick="calcFrete()">Calcular frete</button></div>';
-  if(f&&f.erro) freteHTML+='<div class="freteres erro">'+esc(f.erro)+'</div>';
-  if(f&&f.calculando) freteHTML+='<div class="freteres">Calculando as opções de entrega…</div>';
-  if(f&&f.transportadora) freteHTML+='<div class="freteres erro"><b>Pedido pesado:</b> o frete vai por <b>transportadora, a combinar no WhatsApp</b>. Toque em “Enviar pedido no WhatsApp” que a gente cota e combina com você.</div>';
-  if(f&&f.opcoes&&f.opcoes.length){
+  if(state.entrega==="envio"&&f&&f.erro) freteHTML+='<div class="freteres erro">'+esc(f.erro)+'</div>';
+  if(state.entrega==="envio"&&f&&f.calculando) freteHTML+='<div class="freteres">Calculando as opções de entrega…</div>';
+  if(state.entrega==="envio"&&f&&f.transportadora) freteHTML+='<div class="freteres erro"><b>Pedido pesado:</b> o frete vai por <b>transportadora, a combinar no WhatsApp</b>. Toque em “Enviar pedido no WhatsApp” que a gente cota e combina com você.</div>';
+  if(state.entrega==="envio"&&f&&f.opcoes&&f.opcoes.length){
     freteHTML+='<div class="freteopts" role="radiogroup" aria-label="Opções de entrega">'
       +f.opcoes.map(function(o){
         var prazo=(o.prazoMin!=null&&o.prazoMax!=null)?(o.prazoMin+" a "+o.prazoMax+" dias úteis"):(o.prazoDias!=null?(o.prazoDias+" dias úteis"):"prazo a confirmar");
@@ -844,13 +851,13 @@ function renderCart(){
           +'<span class="fv">'+fm(o.preco)+'</span></label>';
       }).join("")
       +'</div>';
-  } else if(f&&f.valor!=null) {
+  } else if(state.entrega==="envio"&&f&&f.valor!=null) {
     freteHTML+='<div class="freteres">Frete para <b>'+esc(f.regiao)+'</b>: <b>'+fm(f.valor)+'</b><br><small>Prazo estimado de entrega: '+esc(f.prazo)+' dias úteis após a produção.</small></div>';
   }
-  freteHTML+='</div>';
+  if(state.entrega==="envio") freteHTML+='</div>';
   h+='<div class="field" style="margin-top:18px"><label for="fNome">Seu nome (opcional)</label>'
     +'<input id="fNome" placeholder="Como podemos te chamar?" value="'+esc(state.nome)+'" oninput="state.nome=this.value"></div>'
-    +freteHTML
+    +entregaHTML+freteHTML
     +'<div class="field" style="margin-bottom:0"><label>Como você prefere pagar?</label>'
     +'<div class="payopts">'
     +'<button class="payopt '+(state.pay==="pix"?"on":"")+'" onclick="setPay(\'pix\')"><b>Pix</b><small>Combinamos no WhatsApp'+(hasPixDeal?" · preço especial nas canecas":"")+'</small></button>'
@@ -859,9 +866,13 @@ function renderCart(){
   $("cartBody").innerHTML=h;
   var t=cartTotals();
   var f2=state.freteCalc;
-  var podePagar=!!(f2&&f2.valor!=null);
+  var retirada=state.entrega==="retirada";
+  var podePagar=retirada||!!(f2&&f2.valor!=null);
   var foot='<div class="totrow small"><span style="color:var(--mut);font-weight:600">Produtos</span><span class="t">'+fm(onlineSubtotal())+'</span></div>';
-  if(podePagar){
+  if(retirada){
+    foot+='<div class="totrow small"><span style="color:var(--mut);font-weight:600">Retirada</span><span class="t">Sem frete</span></div>'
+      +'<div class="totrow"><span style="color:var(--mut);font-weight:600">Total para retirar</span><span class="t">'+fm(onlineSubtotal())+'</span></div>';
+  } else if(podePagar){
     foot+='<div class="totrow small"><span style="color:var(--mut);font-weight:600">Frete ('+esc(f2.regiao)+')</span><span class="t">'+fm(f2.valor)+'</span></div>'
       +'<div class="totrow"><span style="color:var(--mut);font-weight:600">Total com frete</span><span class="t">'+fm(onlineSubtotal()+f2.valor)+'</span></div>';
   } else {
@@ -871,7 +882,7 @@ function renderCart(){
     +'<button class="paybtn" onclick="sendOrder()">Enviar pedido no WhatsApp</button>'
     +'<p class="cartnote">'+(podePagar
       ? 'Pagamento seguro na tela do Mercado Pago. Uniformes com qualquer estampa e logomarca, personalizados e dúvidas: chama no WhatsApp, (11) 98560-4901.'
-      : 'Para pagar no Pix ou cartão aqui no site, calcule o frete pelo seu CEP. Orçamento, uniformes com qualquer estampa e logomarca e dúvidas: WhatsApp (11) 98560-4901.')
+      : 'Para pagar no Pix ou cartão aqui no site, calcule o frete pelo seu CEP ou escolha Retirar sem frete. Orçamento, uniformes com qualquer estampa e logomarca e dúvidas: WhatsApp (11) 98560-4901.')
     +'</p>';
   $("cartFoot").innerHTML=foot;
 }
@@ -936,6 +947,7 @@ function selecionarFrete(id){
   f.prazo=(op.prazoMin!=null&&op.prazoMax!=null)?(op.prazoMin+" a "+op.prazoMax):(op.prazoDias!=null?String(op.prazoDias):"");
   renderCart();
 }
+function setEntrega(v){state.entrega=v;renderCart()}
 function calcFrete(){
   var cep=(state.cep||"").replace(/\D/g,"");
   if(cep.length!==8){ state.freteCalc={erro:"Digite um CEP válido, com 8 números."}; renderCart(); return; }
@@ -964,7 +976,8 @@ function calcFrete(){
 function tipoDoGrupo(g){return g==="can"?"caneca":g==="toa"?"toalha":"camiseta"} /* "outro" usa peso de camiseta */
 function pagarOnline(){
   var f=state.freteCalc;
-  if(!f||f.erro||f.transportadora||f.calculando){ toast("Calcule o frete pelo CEP primeiro"); return; }
+  var retirada=state.entrega==="retirada";
+  if(!retirada&&(!f||f.erro||f.transportadora||f.calculando)){ toast("Calcule o frete pelo CEP ou escolha Retirar sem frete"); return; }
   var itens=[];
   for(var k in state.cart){
     var c=state.cart[k],p=findP(c.id); if(!p) continue;
@@ -977,7 +990,7 @@ function pagarOnline(){
   fetch("/api/criar-pagamento",{
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({itens:itens,cepDestino:f.cep,nome:state.nome.trim(),freteServicoId:f.servicoId!=null?f.servicoId:null})
+    body:JSON.stringify({itens:itens,formaEntrega:retirada?"retirada":"envio",cepDestino:retirada?"":f.cep,nome:state.nome.trim(),freteServicoId:retirada?null:(f.servicoId!=null?f.servicoId:null)})
   }).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
   .then(function(res){
     if(res.ok&&res.d&&res.d.linkPagamento){ window.location.href=res.d.linkPagamento; return; }
@@ -1001,10 +1014,11 @@ function sendOrder(){
   var m="Olá!"+(nome?" Sou "+nome+".":"")+" Montei meu pedido na loja Bella Destak:\n\n"
     +lines.join("\n")
     +"\n\nTotal dos produtos: "+fm(t.total)
-    +(state.freteCalc&&state.freteCalc.valor!=null?"\nFrete calculado para o CEP "+state.freteCalc.cep+": "+fm(state.freteCalc.valor)+" ("+state.freteCalc.regiao+", prazo estimado "+state.freteCalc.prazo+" dias úteis após a produção)":"")
-    +(state.freteCalc&&state.freteCalc.transportadora?"\nFrete: pedido pesado, por transportadora a combinar (CEP "+state.freteCalc.cep+")":"")
+    +(state.entrega==="retirada"?"\nEntrega: retirada sem frete, local e horário a combinar":"")
+    +(state.entrega!=="retirada"&&state.freteCalc&&state.freteCalc.valor!=null?"\nFrete calculado para o CEP "+state.freteCalc.cep+": "+fm(state.freteCalc.valor)+" ("+state.freteCalc.regiao+", prazo estimado "+state.freteCalc.prazo+" dias úteis após a produção)":"")
+    +(state.entrega!=="retirada"&&state.freteCalc&&state.freteCalc.transportadora?"\nFrete: pedido pesado, por transportadora a combinar (CEP "+state.freteCalc.cep+")":"")
     +"\nPagamento: "+(state.pay==="pix"?"Pix":"a combinar")
-    +"\n\nPode me confirmar a disponibilidade, o prazo e o frete? Obrigado!";
+    +"\n\nPode me confirmar a disponibilidade e o prazo"+(state.entrega==="retirada"?" e combinar a retirada":" e o frete")+"? Obrigado!";
   window.open("https://wa.me/"+WA+"?text="+encodeURIComponent(m),"_blank");
   toast("Pedido pronto no WhatsApp ✓");
 }
