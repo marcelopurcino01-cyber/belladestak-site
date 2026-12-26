@@ -1,1 +1,376 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel Bella Destak — Mensagem e Missão</title>
+<style>
+:root{--bg:#faf6ee;--card:#fffdf8;--ink:#211a12;--mut:#6f6250;--gold:#a97e2f;--gold2:#c9a24b;--line:#e5d9bf;--dark:#171208;--ok:#1e7a46;--err:#a62b1f;--soft:#f3ead9}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit}button{cursor:pointer}.wrap{max-width:1180px;margin:auto;padding:18px}
+header{background:var(--dark);color:#fff}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+.brand{font-family:Georgia,serif;font-size:30px;color:#e8cf8f;line-height:1}.slogan{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#fff;margin-top:5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 8px 28px rgba(60,40,0,.06);margin:18px 0}
+.grid{display:grid;grid-template-columns:390px 1fr;gap:18px;align-items:start}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:700;margin:13px 0 6px}small{color:var(--mut);line-height:1.45}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #cdbd99;border-radius:11px;background:white;color:var(--ink)}
+textarea{min-height:92px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+.btn{border:0;border-radius:999px;padding:11px 17px;font-weight:800;background:var(--gold);color:white}.btn:hover{background:#8d6824}
+.btn.secondary{background:white;color:var(--ink);border:1px solid #cdbd99}.btn.danger{background:var(--err)}.btn.ghost{background:transparent;color:#e8cf8f;border:1px solid #77643d}
+.btn:disabled{opacity:.55;cursor:not-allowed}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.msg{display:none;padding:12px 14px;border-radius:12px;margin:14px 0;line-height:1.45}.msg.on{display:block}.msg.ok{background:#e7f5ec;color:#145c34}.msg.err{background:#fdecea;color:#7d1d14}.msg.info{background:var(--soft)}
+.toolbar{display:grid;grid-template-columns:1fr 180px auto;gap:10px}@media(max-width:650px){.toolbar{grid-template-columns:1fr}}
+.product{display:grid;grid-template-columns:82px 1fr auto;gap:13px;align-items:center;border-top:1px solid var(--line);padding:13px 0}
+.product img{width:82px;height:82px;object-fit:cover;border-radius:13px;background:var(--soft)}
+.product h3{margin:0 0 4px;font-size:17px}.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.tag{font-size:12px;background:var(--soft);border-radius:999px;padding:3px 8px}
+.tag.off{background:#eee;color:#666}.tag.quote{background:#e8eefc}.pbtns{display:flex;flex-direction:column;gap:7px}.pbtns button{padding:8px 12px}
+@media(max-width:650px){.product{grid-template-columns:64px 1fr}.product img{width:64px;height:64px}.pbtns{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}}
+.check{display:flex;gap:9px;align-items:flex-start;background:var(--soft);padding:11px;border-radius:12px;margin-top:12px}.check input{width:auto;margin-top:3px}
+.stock{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}@media(max-width:560px){.stock{grid-template-columns:repeat(2,1fr)}}
+.stock label{margin:0;font-size:13px}.stock input{margin-top:4px}.preview{width:100%;max-height:280px;object-fit:contain;background:var(--soft);border-radius:14px;display:none;margin-top:10px}
+.hidden{display:none!important}.muted{color:var(--mut)}.login{max-width:460px;margin:34px auto}
+</style>
+</head>
+<body>
+<header><div class="wrap head">
+  <div><div class="brand">Bella Destak</div><div class="slogan">Mensagem e Missão</div><small style="color:#d8c9a8">Painel do administrador</small></div>
+  <div id="sessionBox" class="hidden"><span id="sessionEmail"></span> <button class="btn ghost" id="logoutBtn" type="button">Sair</button></div>
+</div></header>
 
+<main class="wrap">
+  <div id="msg" class="msg" role="status"></div>
+
+  <section id="loginCard" class="card login">
+    <h1>Entrar no painel</h1>
+    <p class="muted">Use o e-mail e a senha criados no Supabase. Esta página não é ligada na loja do cliente.</p>
+    <form id="loginForm">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Senha</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div class="actions"><button class="btn" id="loginBtn" type="submit">Entrar</button></div>
+    </form>
+  </section>
+
+  <section id="panel" class="hidden">
+    <div class="grid">
+      <form id="productForm" class="card">
+        <h2 id="formTitle">Novo produto</h2>
+        <input type="hidden" id="productId">
+        <label for="name">Nome do produto *</label>
+        <input id="name" required maxlength="140" placeholder="Ex.: Camiseta Grupo de Louvor">
+        <label for="slug">Código do produto (slug) *</label>
+        <input id="slug" required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="camiseta-grupo-de-louvor">
+        <small>Use letras minúsculas, números e hífen. Depois que o produto estiver na loja, evite trocar este código.</small>
+
+        <div class="row">
+          <div><label for="category">Categoria *</label><input id="category" required list="categories" placeholder="Camisetas"><datalist id="categories"><option>Igreja</option><option>Camisetas</option><option>Canecas</option><option>Personalizadas</option><option>Toalhas</option></datalist></div>
+          <div><label for="productType">Tipo para preço e frete *</label>
+            <select id="productType"><option value="camiseta">Camiseta / uniforme</option><option value="caneca">Caneca</option><option value="toalha">Toalha</option><option value="outro">Outro</option></select></div>
+        </div>
+
+        <label for="description">Descrição</label>
+        <textarea id="description" maxlength="600" placeholder="Descreva a peça em poucas linhas."></textarea>
+
+        <label for="photo">Foto do produto</label>
+        <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+        <small>A foto é reduzida no navegador antes de enviar, para não pesar na loja. Se não escolher foto nova, a atual continua.</small>
+        <img id="preview" class="preview" alt="Prévia da foto do produto">
+        <label for="imageUrl">Endereço da foto atual</label>
+        <input id="imageUrl" type="url" placeholder="Fica vazio nos produtos antigos até trocar a foto">
+
+        <div class="check"><input id="quoteOnly" type="checkbox"><span><b>Sob consulta / orçamento</b><br><small>Não mostra preço nem entra no pagamento online. O cliente pede orçamento no WhatsApp.</small></span></div>
+
+        <div id="priceFields">
+          <div class="row">
+            <div><label for="priceNormal">Preço normal (R$) *</label><input id="priceNormal" inputmode="decimal" placeholder="44,90"></div>
+            <div><label for="pricePix">Preço no Pix (R$)</label><input id="pricePix" inputmode="decimal" placeholder="Deixe vazio se não tiver"></div>
+          </div>
+          <div class="row">
+            <div><label for="priceWholesale">Preço de atacado (R$)</label><input id="priceWholesale" inputmode="decimal" placeholder="35,90"></div>
+            <div><label for="wholesaleMin">Mínimo para atacado</label><input id="wholesaleMin" type="number" min="1" max="999" step="1" value="5"></div>
+          </div>
+          <small>O atacado soma peças do mesmo tipo. Se produtos do mesmo tipo tiverem mínimos diferentes, vale o menor mínimo entre os produtos daquele tipo no carrinho.</small>
+        </div>
+
+        <div class="check"><input id="hasSizes" type="checkbox" checked><span><b>Tem tamanhos PP ao G3</b><br><small>Desmarque para caneca, toalha ou produto de tamanho único.</small></span></div>
+        <div class="check"><input id="stockControlled" type="checkbox"><span><b>Controlar estoque deste produto</b><br><small>Só ative depois de contar as peças. Com o controle ligado, tamanho zerado aparece esgotado.</small></span></div>
+        <div id="stockBox" class="hidden">
+          <label>Quantidade em estoque</label>
+          <div id="stockFields" class="stock"></div>
+          <small>Nesta etapa, a baixa após venda aprovada ainda é manual: ajuste aqui depois de confirmar o pagamento.</small>
+        </div>
+
+        <div class="row">
+          <div><label for="sortOrder">Ordem na loja</label><input id="sortOrder" type="number" step="1" value="999"><small>Menor aparece primeiro.</small></div>
+          <div>
+            <div class="check"><input id="visible" type="checkbox" checked><span><b>Mostrar na loja</b></span></div>
+            <div class="check"><input id="seasonal" type="checkbox"><span><b>Produto de Natal / época</b></span></div>
+            <div class="check"><input id="isNew" type="checkbox"><span><b>Marcar como novidade</b></span></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn" id="saveBtn" type="submit">Salvar produto</button>
+          <button class="btn secondary" id="newBtn" type="button">Limpar / novo</button>
+          <button class="btn secondary hidden" id="hideBtn" type="button">Ocultar da loja</button>
+          <button class="btn danger hidden" id="deleteBtn" type="button">Excluir de vez</button>
+        </div>
+      </form>
+
+      <section class="card">
+        <h2>Produtos cadastrados</h2>
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="Buscar por nome, categoria ou código">
+          <select id="filter"><option value="all">Todos</option><option value="visible">Na loja</option><option value="hidden">Ocultos</option><option value="quote">Sob consulta</option></select>
+          <button class="btn secondary" id="reloadBtn" type="button">Atualizar lista</button>
+        </div>
+        <p id="count" class="muted"></p>
+        <div id="list"><p class="muted">Carregando…</p></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   CONFIGURAÇÃO DO SUPABASE — preencher antes de publicar.
+   A publishable key é pública e pode ficar nesta página.
+   NUNCA colocar aqui a secret key / service_role.
+   ============================================================ */
+const SUPABASE_URL = "https://hcktiufzhcbplzkxzjle.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_MqhMkVXavihtMAwXHNGAQA_PcriMxVr";
+const STORE = "bella-destak";
+const SIZES = ["PP","P","M","G","GG","G1","G2","G3"];
+const SESSION_KEY = "bella-destak-admin-session-v1";
+let session = null;
+let products = [];
+let selectedPhotoBlob = null;
+let selectedPhotoExt = "jpg";
+
+const $ = id => document.getElementById(id);
+const configured = () => /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(SUPABASE_URL) && !SUPABASE_PUBLISHABLE_KEY.includes("COLE_AQUI");
+const baseUrl = () => SUPABASE_URL.replace(/\/$/,"");
+function showMsg(text,type="info"){const e=$("msg");e.textContent=text;e.className="msg on "+type;e.scrollIntoView({behavior:"smooth",block:"nearest"});}
+function clearMsg(){$("msg").className="msg";$("msg").textContent="";}
+function money(v){return v==null?"—":"R$ "+Number(v).toFixed(2).replace(".",",");}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function parseMoney(v){v=String(v||"").trim().replace(/\s/g,"");if(!v)return null;if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:NaN;}
+function slugify(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);}
+
+function saveSession(s){session=s;if(s)localStorage.setItem(SESSION_KEY,JSON.stringify(s));else localStorage.removeItem(SESSION_KEY);}
+function loadSession(){try{session=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{session=null;}}
+async function api(path,options={},auth=true){
+  const headers={apikey:SUPABASE_PUBLISHABLE_KEY,...(options.headers||{})};
+  if(auth&&session?.access_token)headers.Authorization="Bearer "+session.access_token;
+  const r=await fetch(baseUrl()+path,{...options,headers});
+  const text=await r.text();let data=null;try{data=text?JSON.parse(text):null;}catch{data=text;}
+  if(!r.ok){const m=(data&&(data.message||data.error_description||data.error||data.hint))||text||("Erro "+r.status);throw new Error(traduzErro(m,r.status));}
+  return data;
+}
+function traduzErro(m,status){
+  m=String(m||"");
+  if(/invalid login credentials/i.test(m))return "E-mail ou senha não conferem.";
+  if(/row-level security|permission denied|not authorized|unauthorized/i.test(m))return "Seu login entrou, mas este e-mail ainda não está liberado como administrador. Confira a tabela admin_users no Supabase.";
+  if(/duplicate key|already exists/i.test(m))return "Já existe um produto com este código (slug). Troque o código e tente de novo.";
+  if(status===401)return "A sessão venceu. Saia e entre de novo.";
+  return m;
+}
+async function refreshSession(){
+  if(!session?.refresh_token)return false;
+  try{
+    const d=await api("/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:session.refresh_token})},false);
+    saveSession({...d,expires_at:Date.now()+Number(d.expires_in||3600)*1000});return true;
+  }catch{saveSession(null);return false;}
+}
+async function ensureSession(){
+  if(!session)return false;
+  if(!session.expires_at||session.expires_at-Date.now()<60000)return refreshSession();
+  return true;
+}
+async function checkAdmin(){
+  const ok=await api("/rest/v1/rpc/is_admin",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  return ok===true;
+}
+async function enterPanel(){
+  if(!await ensureSession()){showLogin();return;}
+  if(!await checkAdmin()){saveSession(null);showLogin();showMsg("Este e-mail não está liberado como administrador. Confira a tabela admin_users no Supabase.","err");return;}
+  $("loginCard").classList.add("hidden");$("panel").classList.remove("hidden");$("sessionBox").classList.remove("hidden");
+  $("sessionEmail").textContent=session.user?.email||"";
+  buildStockFields({});await loadProducts();
+}
+function showLogin(){$("panel").classList.add("hidden");$("sessionBox").classList.add("hidden");$("loginCard").classList.remove("hidden");}
+
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();clearMsg();
+  if(!configured()){showMsg("Falta preencher SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no começo do script deste arquivo.","err");return;}
+  $("loginBtn").disabled=true;$("loginBtn").textContent="Entrando…";
+  try{
+    const d=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim().toLowerCase(),password:$("password").value})},false);
+    saveSession({...d,expires_at:Date.now()+Number(d.expires_in||3600)*1000});
+    $("password").value="";await enterPanel();showMsg("Login feito. Você já pode cuidar dos produtos.","ok");
+  }catch(err){showMsg(err.message,"err");}
+  finally{$("loginBtn").disabled=false;$("loginBtn").textContent="Entrar";}
+});
+$("logoutBtn").addEventListener("click",async()=>{
+  try{await api("/auth/v1/logout",{method:"POST"});}catch{}
+  saveSession(null);showLogin();showMsg("Você saiu do painel.","ok");
+});
+
+async function loadProducts(){
+  if(!await ensureSession()){showLogin();return;}
+  $("list").innerHTML='<p class="muted">Carregando produtos…</p>';
+  try{
+    products=await api("/rest/v1/products?store=eq."+STORE+"&select=*&order=sort_order.asc,created_at.asc");
+    renderList();
+  }catch(err){$("list").innerHTML="";showMsg(err.message,"err");}
+}
+function stockSummary(p){
+  if(!p.stock_controlled)return "Estoque sem controle";
+  const st=p.stock||{};const keys=p.has_sizes?SIZES:["unico"];
+  return "Estoque: "+keys.map(k=>(k==="unico"?"único":k)+" "+Number(st[k]||0)).join(" · ");
+}
+function renderList(){
+  const q=$("search").value.trim().toLowerCase(),f=$("filter").value;
+  const list=products.filter(p=>{
+    if(f==="visible"&&!p.visible)return false;if(f==="hidden"&&p.visible)return false;if(f==="quote"&&!p.quote_only)return false;
+    return !q||[p.name,p.category,p.slug].join(" ").toLowerCase().includes(q);
+  });
+  $("count").textContent=list.length+" produto(s) nesta lista · "+products.length+" cadastrado(s) no total.";
+  $("list").innerHTML=list.length?list.map(p=>`
+    <article class="product">
+      <img src="${esc(p.image_url||placeholder())}" alt="">
+      <div><h3>${esc(p.name)}</h3>
+      <small>${esc(p.category)} · código ${esc(p.slug)}<br>${p.quote_only?"Sob consulta":money(p.price_normal)+(p.price_pix?" · Pix "+money(p.price_pix):"")+(p.price_wholesale?" · Atacado "+money(p.price_wholesale)+" ("+p.wholesale_min+"+)":"")}<br>${esc(stockSummary(p))}</small>
+      <div class="tags"><span class="tag ${p.visible?"":"off"}">${p.visible?"Na loja":"Oculto"}</span>${p.quote_only?'<span class="tag quote">Sob consulta</span>':""}${p.seasonal?'<span class="tag">Natal / época</span>':""}${p.is_new?'<span class="tag">Novidade</span>':""}</div></div>
+      <div class="pbtns"><button class="btn secondary" type="button" onclick="editProduct('${p.id}')">Editar</button>
+      <button class="btn secondary" type="button" onclick="toggleVisible('${p.id}')">${p.visible?"Ocultar":"Mostrar"}</button></div>
+    </article>`).join(""):'<p class="muted">Nenhum produto encontrado.</p>';
+}
+function placeholder(){return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="100%" height="100%" fill="#f3ead9"/><text x="50%" y="52%" text-anchor="middle" font-family="Arial" font-size="24" fill="#a97e2f">Bella Destak</text></svg>');}
+$("search").addEventListener("input",renderList);$("filter").addEventListener("change",renderList);$("reloadBtn").addEventListener("click",loadProducts);
+
+function buildStockFields(stock={}){
+  const keys=$("hasSizes").checked?SIZES:["unico"];
+  $("stockFields").innerHTML=keys.map(k=>`<label>${k==="unico"?"Quantidade única":k}<input type="number" min="0" max="99999" step="1" data-stock="${k}" value="${Number(stock[k]||0)}"></label>`).join("");
+  $("stockBox").classList.toggle("hidden",!$("stockControlled").checked);
+}
+function currentStock(){const o={};document.querySelectorAll("[data-stock]").forEach(i=>o[i.dataset.stock]=Math.max(0,parseInt(i.value||"0",10)||0));return o;}
+$("hasSizes").addEventListener("change",()=>buildStockFields(currentStock()));
+$("stockControlled").addEventListener("change",()=>buildStockFields(currentStock()));
+$("quoteOnly").addEventListener("change",()=>$("priceFields").classList.toggle("hidden",$("quoteOnly").checked));
+$("name").addEventListener("blur",()=>{if(!$("productId").value&&!$("slug").value)$("slug").value=slugify($("name").value);});
+
+window.editProduct=id=>{
+  const p=products.find(x=>x.id===id);if(!p)return;
+  $("productId").value=p.id;$("formTitle").textContent="Editar produto";
+  $("name").value=p.name||"";$("slug").value=p.slug||"";$("category").value=p.category||"";$("productType").value=p.product_type||"outro";
+  $("description").value=p.description||"";$("imageUrl").value=p.image_url||"";
+  $("quoteOnly").checked=!!p.quote_only;$("priceFields").classList.toggle("hidden",!!p.quote_only);
+  $("priceNormal").value=p.price_normal??"";$("pricePix").value=p.price_pix??"";$("priceWholesale").value=p.price_wholesale??"";$("wholesaleMin").value=p.wholesale_min||5;
+  $("hasSizes").checked=!!p.has_sizes;$("stockControlled").checked=!!p.stock_controlled;buildStockFields(p.stock||{});
+  $("sortOrder").value=p.sort_order??999;$("visible").checked=!!p.visible;$("seasonal").checked=!!p.seasonal;$("isNew").checked=!!p.is_new;
+  selectedPhotoBlob=null;$("photo").value="";
+  const pv=$("preview");if(p.image_url){pv.src=p.image_url;pv.style.display="block";}else pv.style.display="none";
+  $("hideBtn").classList.remove("hidden");$("hideBtn").textContent=p.visible?"Ocultar da loja":"Mostrar na loja";
+  $("deleteBtn").classList.remove("hidden");
+  window.scrollTo({top:0,behavior:"smooth"});clearMsg();
+};
+function resetForm(){
+  $("productForm").reset();$("productId").value="";$("formTitle").textContent="Novo produto";
+  $("wholesaleMin").value=5;$("sortOrder").value=999;$("hasSizes").checked=true;$("visible").checked=true;
+  $("priceFields").classList.remove("hidden");selectedPhotoBlob=null;$("preview").style.display="none";
+  $("hideBtn").classList.add("hidden");$("deleteBtn").classList.add("hidden");buildStockFields({});
+}
+$("newBtn").addEventListener("click",resetForm);
+
+$("photo").addEventListener("change",async e=>{
+  const file=e.target.files[0];selectedPhotoBlob=null;if(!file)return;
+  try{
+    const out=await compressImage(file);selectedPhotoBlob=out.blob;selectedPhotoExt=out.ext;
+    const pv=$("preview");pv.src=URL.createObjectURL(out.blob);pv.style.display="block";
+    showMsg("Foto preparada: "+Math.round(out.blob.size/1024)+" KB. Ela sobe quando você salvar o produto.","ok");
+  }catch(err){showMsg("Não consegui preparar esta foto. Tente JPG, PNG ou WebP.","err");}
+});
+async function compressImage(file){
+  const bmp=await createImageBitmap(file);
+  const max=1400,scale=Math.min(1,max/Math.max(bmp.width,bmp.height));
+  const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bmp.width*scale));canvas.height=Math.max(1,Math.round(bmp.height*scale));
+  const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bmp,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.84));
+  if(!blob)throw new Error("compressão falhou");
+  return {blob,ext:"jpg"};
+}
+async function uploadPhoto(slug){
+  if(!selectedPhotoBlob)return $("imageUrl").value.trim()||null;
+  const path=STORE+"/"+slug+"-"+Date.now()+"."+selectedPhotoExt;
+  await api("/storage/v1/object/produtos/"+path.split("/").map(encodeURIComponent).join("/"),{
+    method:"POST",headers:{"Content-Type":selectedPhotoBlob.type||"image/jpeg","x-upsert":"true"},body:selectedPhotoBlob
+  });
+  return baseUrl()+"/storage/v1/object/public/produtos/"+path.split("/").map(encodeURIComponent).join("/");
+}
+
+$("productForm").addEventListener("submit",async e=>{
+  e.preventDefault();clearMsg();
+  if(!await ensureSession()){showLogin();showMsg("A sessão venceu. Entre de novo.","err");return;}
+  const quote=$("quoteOnly").checked;
+  const priceNormal=quote?null:parseMoney($("priceNormal").value);
+  const pricePix=quote?null:parseMoney($("pricePix").value);
+  const priceWholesale=quote?null:parseMoney($("priceWholesale").value);
+  if(!quote&&(!(priceNormal>0)||Number.isNaN(pricePix)||Number.isNaN(priceWholesale))) {showMsg("Confira os preços: o preço normal precisa ser maior que zero.","err");return;}
+  const slug=slugify($("slug").value);$("slug").value=slug;
+  if(!slug){showMsg("Informe o código do produto.","err");return;}
+  $("saveBtn").disabled=true;$("saveBtn").textContent="Salvando…";
+  try{
+    const imageUrl=await uploadPhoto(slug);
+    const payload={
+      store:STORE,slug,name:$("name").value.trim(),category:$("category").value.trim(),
+      description:$("description").value.trim(),image_url:imageUrl,
+      product_type:$("productType").value,has_sizes:$("hasSizes").checked,
+      price_normal:priceNormal,price_pix:pricePix||null,price_wholesale:priceWholesale||null,
+      wholesale_min:Math.max(1,parseInt($("wholesaleMin").value||"5",10)||5),
+      stock:currentStock(),stock_controlled:$("stockControlled").checked,
+      visible:$("visible").checked,quote_only:quote,seasonal:$("seasonal").checked,is_new:$("isNew").checked,
+      sort_order:parseInt($("sortOrder").value||"999",10)||999
+    };
+    const id=$("productId").value;
+    const saved=await api(id?"/rest/v1/products?id=eq."+encodeURIComponent(id):"/rest/v1/products",{
+      method:id?"PATCH":"POST",
+      headers:{"Content-Type":"application/json",Prefer:"return=representation"},
+      body:JSON.stringify(payload)
+    });
+    await loadProducts();
+    if(saved&&saved[0])editProduct(saved[0].id);
+    showMsg("Produto salvo. Confira na loja depois de atualizar a página.","ok");
+  }catch(err){showMsg(err.message,"err");}
+  finally{$("saveBtn").disabled=false;$("saveBtn").textContent="Salvar produto";}
+});
+
+window.toggleVisible=async id=>{
+  const p=products.find(x=>x.id===id);if(!p)return;
+  try{
+    await api("/rest/v1/products?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({visible:!p.visible})});
+    await loadProducts();
+    if($("productId").value===id){$("visible").checked=!p.visible;$("hideBtn").textContent=!p.visible?"Ocultar da loja":"Mostrar na loja";}
+    showMsg(p.visible?"Produto ocultado da loja.":"Produto voltou para a loja.","ok");
+  }catch(err){showMsg(err.message,"err");}
+};
+$("hideBtn").addEventListener("click",()=>{const id=$("productId").value;if(id)toggleVisible(id);});
+$("deleteBtn").addEventListener("click",async()=>{
+  const id=$("productId").value,p=products.find(x=>x.id===id);if(!p)return;
+  const typed=prompt("Excluir de vez apaga o cadastro de “"+p.name+"”. Para confirmar, digite EXCLUIR:");
+  if(typed!=="EXCLUIR"){showMsg("Exclusão cancelada. Se quiser só tirar da loja, use Ocultar.","info");return;}
+  try{
+    await api("/rest/v1/products?id=eq."+encodeURIComponent(id),{method:"DELETE",headers:{Prefer:"return=representation"}});
+    resetForm();await loadProducts();showMsg("Produto excluído.","ok");
+  }catch(err){showMsg(err.message,"err");}
+});
+
+loadSession();buildStockFields({});
+if(!configured())showMsg("Painel preparado, mas ainda falta preencher SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no começo do script. Siga o passo-a-passo.md.","info");
+else if(session)enterPanel().catch(err=>{showLogin();showMsg(err.message,"err");});
+</script>
+</body>
+</html>
