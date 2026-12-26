@@ -174,6 +174,7 @@ async function handler(req, res) {
     const corpo = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const cepDestino = corpo.cepDestino;
     const freteServicoId = corpo.freteServicoId;
+    const formaEntrega = corpo.formaEntrega === "retirada" ? "retirada" : "envio";
     const nomeCliente = String(corpo.nome || "").slice(0, 80);
     const itens = validarItensBasicos(corpo.itens);
 
@@ -194,10 +195,13 @@ async function handler(req, res) {
     const itensFrete = Object.keys(resultado.itensFreteMap)
       .map((tipo) => ({ tipo, quantidade: resultado.itensFreteMap[tipo] }));
 
-    // Frete recalculado no servidor (Melhor Envio ou tabela reserva).
-    let frete = null;
-    let fonteFrete = "tabela-estimada";
-    if (freteServicoId != null && freteServicoId !== "") {
+    // Retirada: sem frete, sem CEP. Envio: frete recalculado
+    // no servidor (Melhor Envio ou tabela reserva).
+    let frete = formaEntrega === "retirada"
+      ? { ok: true, valor: 0, prazoDiasUteis: "", regiao: "Retirada sem frete" }
+      : null;
+    let fonteFrete = formaEntrega === "retirada" ? "retirada" : "tabela-estimada";
+    if (formaEntrega !== "retirada" && freteServicoId != null && freteServicoId !== "") {
       const cotacao = await cotarMelhorEnvio({ itens: itensFrete, cepDestino });
       if (cotacao.ok) {
         const escolhida = cotacao.opcoes.find((o) => String(o.id) === String(freteServicoId));
@@ -239,7 +243,8 @@ async function handler(req, res) {
       },
       auto_return: "approved",
       statement_descriptor: "BELLA DESTAK",
-      external_reference: `BD-${Date.now()}`,
+      external_reference: `${formaEntrega === "retirada" ? "BD-RET" : "BD"}-${Date.now()}`,
+      metadata: { forma_entrega: formaEntrega },
     };
 
     const resposta = await fetch("https://api.mercadopago.com/checkout/preferences", {
@@ -261,6 +266,7 @@ async function handler(req, res) {
       prazoFreteDiasUteis: frete.prazoDiasUteis,
       regiaoFrete: frete.regiao,
       fonteFrete,
+      formaEntrega,
       fontePrecos: resultado.fontePrecos,
     });
   } catch (e) {
